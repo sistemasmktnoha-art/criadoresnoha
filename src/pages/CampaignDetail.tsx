@@ -3,7 +3,7 @@ import { GenerateMessageDialog } from "@/components/GenerateMessageDialog";
 import { BatchBar } from "@/components/BatchBar";
 import { BatchMessagesDialog } from "@/components/BatchMessagesDialog";
 import { QUICK_ACTIONS, buildQuickPatch, type QuickActionId } from "@/lib/quickLog";
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import jsPDF from "jspdf";
 import { useApp } from "@/context/AppContext";
@@ -260,6 +260,9 @@ export default function CampaignDetail() {
   const [ctInfluencerId, setCtInfluencerId] = useState("");
   const [negotiationFilter, setNegotiationFilter] = useState<"todos" | "topou" | "nao_topou" | "em_negociacao" | "aguardando_retorno" | "aguardando_aprovacao" | "sem_retorno" | "material_pendente" | "concluidos">("todos");
   const [regionFilter, setRegionFilter] = useState<string>("todos");
+  // Congela a ordem/agrupamento da lista enquanto você edita, para o cartão não "pular" de lugar.
+  const [lockedOrder, setLockedOrder] = useState<{ ids: string[]; groups: Record<string, string> } | null>(null);
+  const currentOrderRef = useRef<{ ids: string[]; groups: Record<string, string> }>({ ids: [], groups: {} });
   const [channelFilter, setChannelFilter] = useState<"todos" | "instagram" | "whatsapp" | "sem_canal">("todos");
   const [addInfluencerSearch, setAddInfluencerSearch] = useState("");
   const [addInfluencerRegionFilter, setAddInfluencerRegionFilter] = useState("todos");
@@ -272,6 +275,7 @@ export default function CampaignDetail() {
   const [pendingRejectText, setPendingRejectText] = useState("");
   const [pendingRejectOption, setPendingRejectOption] = useState<string>("");
   const [participantSearch, setParticipantSearch] = useState("");
+  useEffect(() => { setLockedOrder(null); }, [negotiationFilter, channelFilter, regionFilter, participantSearch]);
 
   const [editingJustificationId, setEditingJustificationId] = useState<string | null>(null);
   const [editJustificationText, setEditJustificationText] = useState("");
@@ -522,6 +526,7 @@ export default function CampaignDetail() {
   }
 
   function updateParticipant(influencerId: string, patch: Partial<CampaignParticipant>) {
+    setLockedOrder((cur) => cur ?? currentOrderRef.current);
     const participants = campaign!.participants.map((p) =>
       p.influencerId === influencerId ? { ...p, ...patch } : p
     );
@@ -529,6 +534,7 @@ export default function CampaignDetail() {
   }
 
   function applyBatch(actionId: QuickActionId) {
+    setLockedOrder((cur) => cur ?? currentOrderRef.current);
     const author = teamMembers.find((m) => /ruan ribeiro/i.test(m)) || teamMembers[0] || "Equipe";
     const ids = new Set(batchSel);
     const participants = campaign!.participants.map((p) => (ids.has(p.influencerId) ? { ...p, ...buildQuickPatch(p, actionId, author) } : p));
@@ -2489,6 +2495,7 @@ export default function CampaignDetail() {
             const sortedVisible = [...participants]
               .filter((p) => (p.selectionStatus || "pendente") !== "nao_aprovado")
               .filter((p) => {
+                if (lockedOrder?.ids.includes(p.influencerId)) return true;
                 if (negotiationFilter === "todos") return true;
                 if (negotiationFilter === "topou") return p.negotiationStatus === "topou" && p.materialStatus !== "publicado";
                 if (negotiationFilter === "nao_topou") return p.negotiationStatus === "nao_topou";
@@ -2522,6 +2529,10 @@ export default function CampaignDetail() {
                 return normalizeSearch(inf?.name || "").includes(q) || normalizeSearch(inf?.username || "").includes(q);
               })
               .sort((a, b) => {
+                if (lockedOrder) {
+                  const ia = lockedOrder.ids.indexOf(a.influencerId), ib = lockedOrder.ids.indexOf(b.influencerId);
+                  return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib);
+                }
                 if (negotiationFilter === "aguardando_retorno") {
                   // quem espera há mais tempo (último contato mais antigo) primeiro
                   const ta = a.lastContactAt ? new Date(a.lastContactAt).getTime() : 0;
@@ -2554,8 +2565,20 @@ export default function CampaignDetail() {
                 return intraOrder(a) - intraOrder(b);
               });
 
+            const groupOf = (p: typeof participants[number]) =>
+              ((lockedOrder?.groups[p.influencerId] as ReturnType<typeof getGroup> | undefined) ?? getGroup(p));
+            currentOrderRef.current = {
+              ids: sortedVisible.map((p) => p.influencerId),
+              groups: Object.fromEntries(sortedVisible.map((p) => [p.influencerId, groupOf(p)])),
+            };
             let lastGroup: string | null = null;
             return (<>
+            {lockedOrder && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-dashed bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+                <span>Ordem mantida enquanto você edita, para ninguém sair do lugar.</span>
+                <Button size="sm" variant="outline" className="h-6 text-xs" onClick={() => setLockedOrder(null)}>Reorganizar agora</Button>
+              </div>
+            )}
             <BatchBar
               visibleIds={sortedVisible.map((p) => p.influencerId)}
               selected={batchSel}
@@ -2564,13 +2587,13 @@ export default function CampaignDetail() {
               onGenerate={() => setBatchMsgOpen(true)}
             />
             {sortedVisible.map((p) => {
-              const gId = getGroup(p);
+              const gId = groupOf(p);
               const gMeta = GROUPS.find((g) => g.id === gId)!;
               const headerEl = gId !== lastGroup
                 ? (
                   <div key={`hdr-${gId}`} className="flex items-center gap-2 pt-4 pb-1">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {gMeta.label} ({sortedVisible.filter((x) => getGroup(x) === gId).length})
+                      {gMeta.label} ({sortedVisible.filter((x) => groupOf(x) === gId).length})
                     </h3>
                   </div>
                 )
