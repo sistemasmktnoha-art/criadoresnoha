@@ -176,11 +176,7 @@ export const SMART_TEMPLATES: SmartTemplate[] = [
     id: "smart-followup-whats",
     title: "Follow-up no WhatsApp (já tenho o número)",
     category: "Follow-up",
-    render: (ctx) => {
-      const natal = /natal/i.test(ctx.campanha);
-      const quando = natal ? "o Natal Noha" : ctx.campanha ? `a campanha ${ctx.campanha}` : "a nossa campanha";
-      return `Oiee, ${ctx.nome}! Tudo bem? Ruan, da Noha, passando pra retomar nosso convite para ${quando}. Conseguiu dar uma olhadinha? Se fizer sentido pra você, posso te mandar o briefing por aqui mesmo pra você avaliar com calma ${natal ? "🎄✨" : "✨"}`;
-    },
+    render: (ctx) => `Oiee, ${ctx.nome}! Conseguiu dar uma olhadinha na mensagem acima? ${/natal/i.test(ctx.campanha) ? "🎄✨" : "✨"}`,
   },
   {
     id: "smart-briefing",
