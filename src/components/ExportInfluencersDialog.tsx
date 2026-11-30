@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import jsPDF from "jspdf";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Download, FileDown } from "lucide-react";
 import {
@@ -13,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { NICHES, LOCATIONS, type Influencer } from "@/types";
+import { NICHES, type Influencer } from "@/types";
 import { toast } from "@/hooks/use-toast";
 import { instagramProfileUrl } from "@/lib/utils";
 
@@ -28,6 +29,9 @@ const SIZES = [
   { value: "medio", label: "Médio (50K-200K)" },
   { value: "macro", label: "Macro (>200K)" },
 ];
+
+const norm = (t: string) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const ALIAS: Record<string, string> = { sp: "sao paulo", rj: "rio de janeiro", df: "brasilia", bh: "belo horizonte" };
 
 function matchSize(followers: number, size: string) {
   if (size === "micro") return followers < 50000;
@@ -68,6 +72,22 @@ export function ExportInfluencersDialog({ influencers }: { influencers: Influenc
   const [niches, setNiches] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
   const [onlyActive, setOnlyActive] = useState(true);
+  const [locQuery, setLocQuery] = useState("");
+
+  // Regiões reais cadastradas (com contagem), em vez de uma lista fixa
+  const locOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    influencers.forEach((i) => {
+      if (onlyActive && !i.isActive) return;
+      const k = i.location || "Indefinido";
+      counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    const q = norm(ALIAS[norm(locQuery)] || locQuery);
+    return [...counts.entries()]
+      .filter(([k]) => !q || norm(k).includes(q))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"))
+      .map(([value, n]) => ({ value, label: `${value} (${n})` }));
+  }, [influencers, onlyActive, locQuery]);
 
   const toggle = (setter: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) =>
     setter((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
@@ -75,17 +95,20 @@ export function ExportInfluencersDialog({ influencers }: { influencers: Influenc
   const filtered = useMemo(() => {
     return influencers.filter((i) => {
       if (onlyActive && !i.isActive) return false;
-      if (locs.length && !locs.includes(i.location)) return false;
+      const loc = i.location || "Indefinido";
+      if (locs.length && !locs.includes(loc)) return false;
+      if (locQuery.trim() && !locs.length && !norm(loc).includes(norm(ALIAS[norm(locQuery)] || locQuery))) return false;
       if (genders.length && !genders.includes(i.gender)) return false;
       if (niches.length && !(i.niche || "").split(", ").some((n) => niches.includes(n))) return false;
       if (sizes.length && !sizes.some((s) => matchSize(i.followers || 0, s))) return false;
       return true;
     });
-  }, [influencers, locs, genders, niches, sizes, onlyActive]);
+  }, [influencers, locs, locQuery, genders, niches, sizes, onlyActive]);
 
   function buildFilterLine() {
     const parts: string[] = [];
     if (locs.length) parts.push(`Regiões: ${locs.join(", ")}`);
+    else if (locQuery.trim()) parts.push(`Região contém: ${locQuery.trim()}`);
     if (genders.length) parts.push(`Gênero: ${genders.join(", ")}`);
     if (niches.length) parts.push(`Nichos: ${niches.join(", ")}`);
     if (sizes.length) parts.push(`Tamanho: ${sizes.map((s) => SIZES.find((x) => x.value === s)?.label).join(", ")}`);
@@ -216,12 +239,31 @@ export function ExportInfluencersDialog({ influencers }: { influencers: Influenc
 
         <ScrollArea className="max-h-[55vh] pr-4">
           <div className="space-y-5">
-            <CheckGroup
-              title="Região"
-              options={LOCATIONS.map((l) => ({ value: l, label: l }))}
-              selected={locs}
-              onToggle={toggle(setLocs)}
-            />
+            <div className="space-y-2">
+              <Input
+                value={locQuery}
+                onChange={(e) => setLocQuery(e.target.value)}
+                placeholder="Buscar região ou cidade (ex: SP, São Paulo)"
+                className="h-8 text-sm"
+              />
+              {locOptions.length > 0 && (
+                <div className="flex gap-2 text-xs">
+                  <button type="button" className="text-primary hover:underline" onClick={() => setLocs(locOptions.map((o) => o.value))}>
+                    Selecionar as {locOptions.length} listadas
+                  </button>
+                  {locs.length > 0 && (
+                    <button type="button" className="text-muted-foreground hover:underline" onClick={() => setLocs([])}>Limpar</button>
+                  )}
+                </div>
+              )}
+              <CheckGroup
+                title="Região"
+                options={locOptions}
+                selected={locs}
+                onToggle={toggle(setLocs)}
+              />
+              {locOptions.length === 0 && <p className="text-xs text-muted-foreground">Nenhuma região encontrada.</p>}
+            </div>
             <CheckGroup title="Gênero" options={GENDERS} selected={genders} onToggle={toggle(setGenders)} />
             <CheckGroup title="Tamanho" options={SIZES} selected={sizes} onToggle={toggle(setSizes)} />
             <CheckGroup
