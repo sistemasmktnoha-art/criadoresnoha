@@ -37,7 +37,10 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
       const p = campaign.participants.find((x) => x.influencerId === id);
       if (!inf || !p) return [];
       const ctx = buildContext(inf, campaign, p, coupons, campaigns);
-      const chosen = templateId === AUTO ? (p.viaAssessoria ? "smart-assessoria-convite" : "smart-convite") : templateId;
+      const waiting = p.contactStatus === "aguardando_retorno";
+      const chosen = templateId === AUTO
+        ? (waiting ? (p.viaAssessoria ? "smart-assessoria-followup" : "smart-followup") : (p.viaAssessoria ? "smart-assessoria-convite" : "smart-convite"))
+        : templateId;
       const smart = SMART_TEMPLATES.find((t) => t.id === chosen);
       const user = userTemplates.find((t) => t.id === chosen);
       const bId = briefingSel === PER_PERSON ? p.briefingMaterialId : briefingSel === NO_BRIEFING ? undefined : briefingSel;

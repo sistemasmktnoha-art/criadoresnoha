@@ -259,7 +259,7 @@ export default function CampaignDetail() {
   const [matUploading, setMatUploading] = useState(false);
   const [ctUrl, setCtUrl] = useState("");
   const [ctInfluencerId, setCtInfluencerId] = useState("");
-  const [negotiationFilter, setNegotiationFilter] = useState<"todos" | "topou" | "nao_topou" | "em_negociacao" | "aguardando_aprovacao" | "sem_retorno" | "material_pendente" | "concluidos">("todos");
+  const [negotiationFilter, setNegotiationFilter] = useState<"todos" | "topou" | "nao_topou" | "em_negociacao" | "aguardando_retorno" | "aguardando_aprovacao" | "sem_retorno" | "material_pendente" | "concluidos">("todos");
   const [regionFilter, setRegionFilter] = useState<string>("todos");
   const [addInfluencerSearch, setAddInfluencerSearch] = useState("");
   const [addInfluencerRegionFilter, setAddInfluencerRegionFilter] = useState("todos");
@@ -2339,8 +2339,8 @@ export default function CampaignDetail() {
                   className="h-7 pl-8 text-xs w-48"
                 />
               </div>
-              {(["todos", "topou", "nao_topou", "em_negociacao", "aguardando_aprovacao", "sem_retorno", "material_pendente", "concluidos"] as const).map((f) => {
-                const labels: Record<string, string> = { todos: "Todos", topou: "Topou", nao_topou: "Não topou", em_negociacao: "Em negociação", aguardando_aprovacao: "Aguardando aprovação", sem_retorno: "Sem retorno", material_pendente: "Material pendente", concluidos: "Concluídos" };
+              {(["todos", "topou", "nao_topou", "em_negociacao", "aguardando_retorno", "aguardando_aprovacao", "sem_retorno", "material_pendente", "concluidos"] as const).map((f) => {
+                const labels: Record<string, string> = { todos: "Todos", topou: "Topou", nao_topou: "Não topou", em_negociacao: "Em negociação", aguardando_retorno: `Aguardando retorno (${participants.filter((pp) => (pp.selectionStatus || "pendente") !== "nao_aprovado" && pp.contactStatus === "aguardando_retorno").length})`, aguardando_aprovacao: "Aguardando aprovação", sem_retorno: "Sem retorno", material_pendente: "Material pendente", concluidos: "Concluídos" };
                 return (
                   <Button
                     key={f}
@@ -2485,6 +2485,7 @@ export default function CampaignDetail() {
                   const pendingMaterial = p.materialStatus === "aguardando_aprovacao";
                   return pendingSelection || pendingBudget || pendingMaterial;
                 }
+                if (negotiationFilter === "aguardando_retorno") return p.contactStatus === "aguardando_retorno";
                 if (negotiationFilter === "sem_retorno") return p.contactStatus === "nao_retornou";
                 if (negotiationFilter === "material_pendente") return p.negotiationStatus === "topou" && p.materialStatus === "pendente";
                 if (negotiationFilter === "concluidos") return p.materialStatus === "publicado";
@@ -2502,6 +2503,12 @@ export default function CampaignDetail() {
                 return normalizeSearch(inf?.name || "").includes(q) || normalizeSearch(inf?.username || "").includes(q);
               })
               .sort((a, b) => {
+                if (negotiationFilter === "aguardando_retorno") {
+                  // quem espera há mais tempo (último contato mais antigo) primeiro
+                  const ta = a.lastContactAt ? new Date(a.lastContactAt).getTime() : 0;
+                  const tb = b.lastContactAt ? new Date(b.lastContactAt).getTime() : 0;
+                  return ta - tb;
+                }
                 const ga = getGroup(a), gb = getGroup(b);
                 if (ga !== gb) return groupOrder[ga] - groupOrder[gb];
                 // Secondary sort within each group
