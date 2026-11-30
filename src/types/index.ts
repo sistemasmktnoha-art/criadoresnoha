@@ -27,6 +27,9 @@ export interface Influencer {
   /** Legado: contato genérico — manter sincronizado com email/whatsapp */
   contact: string;
   whatsapp?: string;
+  /** Assessoria do creator: contato para onde vão as mensagens quando a conversa é via assessoria. */
+  assessoriaNome?: string;
+  assessoriaWhatsapp?: string;
   email?: string;
   addedAt: string;
   cpf?: string;
@@ -136,6 +139,8 @@ export interface CampaignParticipant {
   /** Contato feito por meio da assessoria do creator. */
   viaAssessoria?: boolean;
   briefingMaterialId?: string;
+  /** Ficha da proposta recebida (valor, formato, quem faz o vídeo, data). */
+  proposal?: ParticipantProposal;
 }
 
 export interface FileAttachment {
@@ -144,6 +149,15 @@ export interface FileAttachment {
   type: string;
   url: string;
   size: number;
+}
+
+export type VideoMaker = "influenciadora" | "noha" | "terceiro" | "a_definir";
+
+export interface ParticipantProposal {
+  valor?: number;
+  formato?: string;
+  videomaker?: VideoMaker;
+  data?: string;
 }
 
 export interface CampaignMaterial {

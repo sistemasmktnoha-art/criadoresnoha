@@ -62,7 +62,8 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
     if (user) setText(renderUserTemplate(user, ctx) + block);
   }, [open, templateId, ctx, briefingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const wa = whatsappUrl(influencer.whatsapp || influencer.contact, text);
+  const useAss = !!participant?.viaAssessoria && !!influencer.assessoriaWhatsapp;
+  const wa = whatsappUrl(useAss ? influencer.assessoriaWhatsapp : (influencer.whatsapp || influencer.contact), text);
   const missing = [
     !ctx.campanha && "campanha",
     !ctx.cupom && "cupom",
@@ -102,6 +103,9 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
           <Badge variant={scenario === "recorrente" ? "default" : "secondary"}>
             {scenario === "recorrente" ? `Já trabalhamos (${base.history.length}x)` : "Primeiro contato"}
           </Badge>
+          {useAss && (
+            <Badge variant="outline">WhatsApp da assessoria{influencer.assessoriaNome ? `: ${influencer.assessoriaNome}` : ""}</Badge>
+          )}
           {base.history[0] && scenario === "recorrente" && (
             <span className="text-muted-foreground">
               Última: {base.history[0].campaignName}{base.history[0].deal ? ` · ${DEAL_LABEL[base.history[0].deal]}` : ""}

@@ -11,6 +11,9 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadDataUrlToAppMedia, uploadFileToAppMedia } from "@/lib/mediaStorage";
 import { briefingBlock } from "@/lib/dmMessages";
+import { ProposalsDialog, exportCampaignProposals } from "@/components/ProposalsDialog";
+import { CampaignFunnel } from "@/components/CampaignFunnel";
+import { VIDEOMAKER_LABEL, hasProposal } from "@/lib/proposals";
 import { instagramProfileUrl, normalizeSearch, parseLocalDate } from "@/lib/utils";
 import { RichTextEditor } from "@/components/RichTextEditor";
 
@@ -147,6 +150,7 @@ import {
   SelectionStatus,
   CampaignMaterial,
   FileAttachment,
+  VideoMaker,
   ContentMetrics,
   ContentMetricsSnapshot,
   DirectorNote,
@@ -241,6 +245,7 @@ export default function CampaignDetail() {
   const [msgFor, setMsgFor] = useState<string | null>(null);
   const [batchSel, setBatchSel] = useState<string[]>([]);
   const [batchMsgOpen, setBatchMsgOpen] = useState(false);
+  const [proposalsOpen, setProposalsOpen] = useState(false);
   const [materialDialogOpen, setMaterialDialogOpen] = useState(false);
   const [editingMatId, setEditingMatId] = useState<string | null>(null);
   const [contentDialogOpen, setContentDialogOpen] = useState(false);
@@ -1395,6 +1400,12 @@ export default function CampaignDetail() {
           <Button variant="outline" size="sm" className="gap-2 border-primary text-primary hover:bg-primary/10" onClick={exportBudgetAnalysisPDF}>
             <FileText className="h-4 w-4" /> Análise orçamento ({budgetAnalysisCount})
           </Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => setProposalsOpen(true)}>
+            <BarChart3 className="h-4 w-4" /> Comparar propostas ({(campaign.participants || []).filter((pp) => hasProposal(pp) && !!getInf(pp.influencerId)).length})
+          </Button>
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => exportCampaignProposals(campaign, influencers)}>
+            <Download className="h-4 w-4" /> Exportar orçamentos
+          </Button>
           <label className="cursor-pointer" title="Dimensão visível: 1024×400px">
             <input type="file" accept="image/*" className="hidden" onChange={handleCoverUpload} />
             <Button variant="outline" size="sm" className="gap-2 pointer-events-none" asChild>
@@ -1508,6 +1519,7 @@ export default function CampaignDetail() {
 
         {/* === TAB GERAL === */}
         <TabsContent value="geral" className="mt-4 space-y-4">
+          <CampaignFunnel campaign={campaign} />
           {/* Progress bar */}
           {campaign.startDate && campaign.deadline && (() => {
             const start = parseLocalDate(campaign.startDate).getTime();
@@ -2990,6 +3002,61 @@ export default function CampaignDetail() {
                               </>
                             )}
 
+                            {(p.negotiationStatus === "em_negociacao" || p.negotiationStatus === "topou" || p.proposalPending || p.proposal) && (
+                              <div className="space-y-2 rounded-md border border-dashed p-2">
+                                <p className="text-xs font-medium text-muted-foreground">Ficha da proposta</p>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] text-muted-foreground">Valor pedido (R$)</Label>
+                                    <Input
+                                      key={`${p.influencerId}-valor-${p.proposal?.valor ?? ""}`}
+                                      type="number" min="0" step="0.01" className="h-8 text-xs" placeholder="0,00"
+                                      defaultValue={p.proposal?.valor ?? ""}
+                                      onBlur={(e) => {
+                                        const v = e.target.value === "" ? undefined : Math.max(0, parseFloat(e.target.value));
+                                        if (v !== p.proposal?.valor) updateParticipant(p.influencerId, { proposal: { ...p.proposal, valor: v } });
+                                      }}
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] text-muted-foreground">Data da proposta</Label>
+                                    <Input
+                                      type="date" className="h-8 text-xs"
+                                      value={p.proposal?.data || ""}
+                                      onChange={(e) => updateParticipant(p.influencerId, { proposal: { ...p.proposal, data: e.target.value || undefined } })}
+                                    />
+                                  </div>
+                                  <div className="space-y-1 col-span-2">
+                                    <Label className="text-[11px] text-muted-foreground">Formato</Label>
+                                    <Input
+                                      key={`${p.influencerId}-formato-${p.proposal?.formato ?? ""}`}
+                                      className="h-8 text-xs" placeholder="Ex: 1 reels + 3 stories"
+                                      defaultValue={p.proposal?.formato ?? ""}
+                                      onBlur={(e) => {
+                                        const v = e.target.value.trim() || undefined;
+                                        if (v !== p.proposal?.formato) updateParticipant(p.influencerId, { proposal: { ...p.proposal, formato: v } });
+                                      }}
+                                    />
+                                  </div>
+                                  <div className="space-y-1 col-span-2">
+                                    <Label className="text-[11px] text-muted-foreground">Quem faz o vídeo</Label>
+                                    <Select
+                                      value={p.proposal?.videomaker || "none"}
+                                      onValueChange={(v) => updateParticipant(p.influencerId, { proposal: { ...p.proposal, videomaker: v === "none" ? undefined : (v as VideoMaker) } })}
+                                    >
+                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Não informado" /></SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="none">Não informado</SelectItem>
+                                        {(Object.keys(VIDEOMAKER_LABEL) as VideoMaker[]).map((k) => (
+                                          <SelectItem key={k} value={k}>{VIDEOMAKER_LABEL[k]}</SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
                             {p.negotiationStatus === "em_negociacao" && (() => {
                               const isEditing = !!budgetEditing[p.influencerId];
                               const hasBudget = !!(p.negotiationBudget && p.negotiationBudget.replace(/<[^>]*>/g, "").trim() !== "");
@@ -3710,6 +3777,10 @@ export default function CampaignDetail() {
           )}
         </TabsContent>
       </Tabs>
+
+      {proposalsOpen && (
+        <ProposalsDialog open onOpenChange={(o) => { if (!o) setProposalsOpen(false); }} campaign={campaign} />
+      )}
 
       {batchMsgOpen && (
         <BatchMessagesDialog open onOpenChange={(o) => { if (!o) setBatchMsgOpen(false); }} campaign={campaign} ids={batchSel} />

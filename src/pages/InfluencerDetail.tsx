@@ -73,6 +73,8 @@ export default function InfluencerDetail() {
   const [profileDisplayName, setProfileDisplayName] = useState(inf?.name || "");
   const [profileFullName, setProfileFullName] = useState(inf?.fullName || "");
   const [profileWhatsapp, setProfileWhatsapp] = useState(inf?.whatsapp || "");
+  const [profileAssNome, setProfileAssNome] = useState(inf?.assessoriaNome || "");
+  const [profileAssWhats, setProfileAssWhats] = useState(inf?.assessoriaWhatsapp || "");
   const [profileEmail, setProfileEmail] = useState(inf?.email || (inf?.contact?.includes("@") ? inf.contact : "") || "");
   const [profileLocation, setProfileLocation] = useState(inf?.location || "");
   const [profileGender, setProfileGender] = useState<string>(inf?.gender || "outro");
@@ -682,6 +684,8 @@ export default function InfluencerDetail() {
                   name: displayName,
                   fullName: profileFullName.trim() || undefined,
                   whatsapp: profileWhatsapp.trim() || undefined,
+                  assessoriaNome: profileAssNome.trim() || undefined,
+                  assessoriaWhatsapp: profileAssWhats.trim() || undefined,
                   email: profileEmail.trim() || undefined,
                   contact: contactCombined,
                   location: profileLocation,
@@ -700,6 +704,8 @@ export default function InfluencerDetail() {
                 setProfileDisplayName(inf.name);
                 setProfileFullName(inf.fullName || "");
                 setProfileWhatsapp(inf.whatsapp || "");
+                setProfileAssNome(inf.assessoriaNome || "");
+                setProfileAssWhats(inf.assessoriaWhatsapp || "");
                 setProfileEmail(inf.email || (inf.contact?.includes("@") ? inf.contact : ""));
                 setProfileLocation(inf.location || "");
                 setProfileGender(inf.gender || "outro");
@@ -723,6 +729,8 @@ export default function InfluencerDetail() {
               <div className="space-y-1"><Label className="text-xs text-muted-foreground">Nome completo</Label><Input value={profileFullName} onChange={(e) => setProfileFullName(e.target.value)} placeholder="Nome completo" /></div>
               <div className="space-y-1"><Label className="text-xs text-muted-foreground">Nome de exibição</Label><Input value={profileDisplayName} onChange={(e) => setProfileDisplayName(e.target.value)} placeholder="Como aparece na plataforma" /></div>
               <div className="space-y-1"><Label className="text-xs text-muted-foreground">WhatsApp</Label><Input value={profileWhatsapp} onChange={(e) => setProfileWhatsapp(maskPhone(e.target.value))} placeholder="(00) 00000-0000" /></div>
+              <div className="space-y-1"><Label className="text-xs text-muted-foreground">Assessoria (nome)</Label><Input value={profileAssNome} onChange={(e) => setProfileAssNome(e.target.value)} placeholder="Nome da assessoria ou da pessoa" /></div>
+              <div className="space-y-1"><Label className="text-xs text-muted-foreground">WhatsApp da assessoria</Label><Input value={profileAssWhats} onChange={(e) => setProfileAssWhats(maskPhone(e.target.value))} placeholder="(00) 00000-0000" /></div>
               <div className="space-y-1"><Label className="text-xs text-muted-foreground">Email</Label><Input type="email" value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} placeholder="email@exemplo.com" /></div>
               <div className="space-y-1"><Label className="text-xs text-muted-foreground">Seguidores</Label><Input type="number" value={profileFollowers} onChange={(e) => setProfileFollowers(e.target.value)} /></div>
               <div className="space-y-1 sm:col-span-2"><ProfilePhotoUpload name={profileDisplayName} src={profilePic} entityId={inf.id} onUploaded={setProfilePic} /><Label className="text-xs text-muted-foreground">URL da Foto</Label><Input type="url" value={profilePic} onChange={(e) => setProfilePic(e.target.value)} placeholder="https://..." /></div>
@@ -779,6 +787,7 @@ export default function InfluencerDetail() {
               <p><span className="text-muted-foreground">Nome de exibição:</span> {inf.name}</p>
               <p><span className="text-muted-foreground">Instagram:</span> <a href={instagramProfileUrl(inf.instagramUrl || inf.username)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@{inf.username}</a></p>
               <p><span className="text-muted-foreground">WhatsApp:</span> {inf.whatsapp || "—"}</p>
+              <p><span className="text-muted-foreground">Assessoria:</span> {inf.assessoriaNome || inf.assessoriaWhatsapp ? `${inf.assessoriaNome || ""}${inf.assessoriaNome && inf.assessoriaWhatsapp ? " · " : ""}${inf.assessoriaWhatsapp || ""}` : "—"}</p>
               <p><span className="text-muted-foreground">Email:</span> {inf.email || (inf.contact?.includes("@") ? inf.contact : "—")}</p>
               <p><span className="text-muted-foreground">CPF:</span> {inf.cpf || "—"}</p>
               <p><span className="text-muted-foreground">CNPJ:</span> {inf.cnpj || "—"}</p>

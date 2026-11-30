@@ -87,7 +87,8 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
           {rows.map(({ inf, p, ctx, text }) => {
             const t = textOf(inf.id, text);
-            const wa = whatsappUrl(inf.whatsapp || inf.contact, t);
+            const useAss = !!p.viaAssessoria && !!inf.assessoriaWhatsapp;
+            const wa = whatsappUrl(useAss ? inf.assessoriaWhatsapp : (inf.whatsapp || inf.contact), t);
             return (
               <div key={inf.id} className="rounded-md border p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -95,7 +96,11 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
                   <Badge variant={ctx.scenario === "recorrente" ? "default" : "secondary"} className="text-[10px]">
                     {ctx.scenario === "recorrente" ? "Já trabalhamos" : "Primeiro contato"}
                   </Badge>
-                  {p.viaAssessoria && <Badge variant="outline" className="text-[10px]">Via assessoria</Badge>}
+                  {p.viaAssessoria && (
+                    <Badge variant="outline" className="text-[10px]">
+                      Via assessoria{useAss ? `: ${inf.assessoriaNome || "WhatsApp da assessoria"}` : ""}
+                    </Badge>
+                  )}
                 </div>
                 <Textarea
                   value={t}
