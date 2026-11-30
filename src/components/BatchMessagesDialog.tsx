@@ -39,7 +39,7 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
       const ctx = buildContext(inf, campaign, p, coupons, campaigns);
       const waiting = p.contactStatus === "aguardando_retorno";
       const chosen = templateId === AUTO
-        ? (waiting ? (p.viaAssessoria ? "smart-assessoria-followup" : "smart-followup") : (p.viaAssessoria ? "smart-assessoria-convite" : "smart-convite"))
+        ? (waiting ? (p.viaAssessoria ? "smart-assessoria-followup" : inf.whatsapp ? "smart-followup-whats" : "smart-followup") : (p.viaAssessoria ? "smart-assessoria-convite" : "smart-convite"))
         : templateId;
       const smart = SMART_TEMPLATES.find((t) => t.id === chosen);
       const user = userTemplates.find((t) => t.id === chosen);

@@ -47,11 +47,11 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
       setDeal(base.deal);
       const waiting = participant?.contactStatus === "aguardando_retorno";
       setTemplateId(waiting
-        ? (participant?.viaAssessoria ? "smart-assessoria-followup" : "smart-followup")
+        ? (participant?.viaAssessoria ? "smart-assessoria-followup" : influencer.whatsapp ? "smart-followup-whats" : "smart-followup")
         : (participant?.viaAssessoria ? "smart-assessoria-convite" : "smart-convite"));
       setBriefingId(participant?.briefingMaterialId || NONE);
     }
-  }, [open, base.scenario, base.deal, participant?.viaAssessoria, participant?.contactStatus, participant?.briefingMaterialId]);
+  }, [open, base.scenario, base.deal, participant?.viaAssessoria, participant?.contactStatus, influencer.whatsapp, participant?.briefingMaterialId]);
 
   const ctx = useMemo(() => ({ ...base, scenario, deal }), [base, scenario, deal]);
   const userTemplates = messageTemplates ?? [];
