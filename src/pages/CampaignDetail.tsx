@@ -284,7 +284,7 @@ export default function CampaignDetail() {
       const html = proposalBudgetHtml(p.proposal);
       if (!html || (p.negotiationBudget || "").replace(/<[^>]*>/g, "").trim()) return p;
       changed = true;
-      return { ...p, negotiationBudget: html, proposalPending: true, negotiationStatus: p.negotiationStatus === "pendente" ? ("em_negociacao" as const) : p.negotiationStatus };
+      return { ...p, negotiationBudget: html, negotiationStatus: p.negotiationStatus === "pendente" ? ("em_negociacao" as const) : p.negotiationStatus };
     });
     if (changed) updateCampaign({ ...campaign, participants: next });
   }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2653,9 +2653,6 @@ export default function CampaignDetail() {
                           <Badge variant="secondary" className="text-[10px] gap-1 shrink-0">
                             <MapPin className="h-2.5 w-2.5" /> {inf.location || "—"}
                           </Badge>
-                          {p.proposalPending && (
-                            <Badge className="text-[10px] shrink-0 bg-amber-200 text-amber-900 border-amber-400 hover:bg-amber-200">Proposta a analisar</Badge>
-                          )}
                           {p.viaAssessoria && (
                             <Badge variant="outline" className="text-[10px] shrink-0">Via assessoria</Badge>
                           )}
@@ -3088,7 +3085,6 @@ export default function CampaignDetail() {
                                   // a ficha vira o orçamento da participante (sem sobrescrever um orçamento digitado à mão)
                                   if (!cur || isAuto) out.negotiationBudget = html;
                                   if (p.negotiationStatus === "pendente") out.negotiationStatus = "em_negociacao";
-                                  out.proposalPending = true;
                                 }
                                 updateParticipant(p.influencerId, out);
                               };
