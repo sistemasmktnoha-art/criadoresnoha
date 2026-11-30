@@ -151,12 +151,13 @@ export interface FileAttachment {
   size: number;
 }
 
-export type VideoMaker = "influenciadora" | "noha" | "terceiro" | "a_definir";
-
 export interface ParticipantProposal {
+  /** Texto livre do que foi pedido, ex: "R$ 800 + permuta". */
+  valorTexto?: string;
+  /** Valor em reais extraído do texto (usado para ordenar/comparar). */
   valor?: number;
   formato?: string;
-  videomaker?: VideoMaker;
+  /** AAAA-MM-DD; padrão: dia em que a proposta foi registrada. */
   data?: string;
 }
 

@@ -1,11 +1,25 @@
-import type { Campaign, CampaignParticipant, Influencer, VideoMaker } from "@/types";
+import type { Campaign, CampaignParticipant, Influencer } from "@/types";
 
-export const VIDEOMAKER_LABEL: Record<VideoMaker, string> = {
-  influenciadora: "A própria influenciadora",
-  noha: "Equipe Noha",
-  terceiro: "Videomaker terceiro",
-  a_definir: "A definir",
+export const todayIso = () => {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${m}-${day}`;
 };
+
+/** Extrai o primeiro valor em reais de um texto livre ("R$ 1.200,50 + permuta", "800", "1,5k"). */
+export function parseValor(text?: string): number | undefined {
+  if (!text) return undefined;
+  const m = text.match(/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?(?:\.\d+)?)\s*(k|mil)?/i);
+  if (!m) return undefined;
+  let raw = m[1];
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, "");
+  let n = parseFloat(raw);
+  if (!isFinite(n)) return undefined;
+  if (m[2]) n *= 1000;
+  return n > 0 ? n : undefined;
+}
 
 const NEGOTIATION_LABEL: Record<string, string> = {
   pendente: "Pendente",
@@ -30,7 +44,7 @@ export interface ProposalRow {
   valor?: number;
   valorPorMil?: number;
   formato: string;
-  videomaker: string;
+  valorTexto: string;
   data: string;
   situacao: string;
   tipo: string;
@@ -51,7 +65,7 @@ const stripHtml = (html = "") =>
 
 export function hasProposal(p: CampaignParticipant): boolean {
   const f = p.proposal;
-  if (f && (f.valor || f.formato || f.videomaker || f.data)) return true;
+  if (f && (f.valorTexto || f.valor || f.formato)) return true;
   return p.negotiationStatus === "em_negociacao" && stripHtml(p.negotiationBudget || "") !== "";
 }
 
@@ -71,7 +85,7 @@ export function buildProposalRows(campaign: Campaign, influencers: Influencer[])
       valor,
       valorPorMil: valor && inf.followers ? (valor / inf.followers) * 1000 : undefined,
       formato: f.formato || "",
-      videomaker: f.videomaker ? VIDEOMAKER_LABEL[f.videomaker] : "",
+      valorTexto: f.valorTexto || (valor !== undefined ? brl(valor) : ""),
       data: f.data || "",
       situacao: NEGOTIATION_LABEL[p.negotiationStatus] || p.negotiationStatus,
       tipo: p.negotiationType ? TIPO_LABEL[p.negotiationType] || "" : "",
@@ -96,14 +110,14 @@ const num = (n?: number) => (n === undefined ? "" : n.toFixed(2).replace(".", ",
 
 export function proposalsToCsv(campaignName: string, rows: ProposalRow[]): string {
   const head = [
-    "Campanha", "Nome", "Instagram", "Cidade", "Seguidores", "Valor pedido (R$)", "R$ por mil seguidores",
-    "Formato", "Quem faz o vídeo", "Data da proposta", "Situação", "Tipo de parceria", "Orçamento (texto)", "Perfil",
+    "Campanha", "Nome", "Instagram", "Cidade", "Seguidores", "Valor pedido (texto)", "Valor em R$ (número)", "R$ por mil seguidores",
+    "Formato", "Data da proposta", "Situação", "Tipo de parceria", "Orçamento (texto)", "Perfil",
   ];
   const esc = (v: string | number) => `"${String(v).replace(/"/g, '""').replace(/\r?\n/g, " | ")}"`;
   const lines = rows.map((r) =>
     [
-      campaignName, r.nome, `@${r.username}`, r.cidade, r.seguidores, num(r.valor), num(r.valorPorMil),
-      r.formato, r.videomaker, fmtDate(r.data), r.situacao, r.tipo, r.orcamento, r.perfil,
+      campaignName, r.nome, `@${r.username}`, r.cidade, r.seguidores, r.valorTexto, num(r.valor), num(r.valorPorMil),
+      r.formato, fmtDate(r.data), r.situacao, r.tipo, r.orcamento, r.perfil,
     ].map(esc).join(";"),
   );
   return "﻿" + [head.map(esc).join(";"), ...lines].join("\r\n");

@@ -13,7 +13,7 @@ import { uploadDataUrlToAppMedia, uploadFileToAppMedia } from "@/lib/mediaStorag
 import { briefingBlock } from "@/lib/dmMessages";
 import { ProposalsDialog, exportCampaignProposals } from "@/components/ProposalsDialog";
 import { CampaignFunnel } from "@/components/CampaignFunnel";
-import { VIDEOMAKER_LABEL, hasProposal } from "@/lib/proposals";
+import { hasProposal, parseValor, todayIso } from "@/lib/proposals";
 import { instagramProfileUrl, normalizeSearch, parseLocalDate } from "@/lib/utils";
 import { RichTextEditor } from "@/components/RichTextEditor";
 
@@ -150,7 +150,6 @@ import {
   SelectionStatus,
   CampaignMaterial,
   FileAttachment,
-  VideoMaker,
   ContentMetrics,
   ContentMetricsSnapshot,
   DirectorNote,
@@ -3009,60 +3008,54 @@ export default function CampaignDetail() {
                               </>
                             )}
 
-                            {(p.negotiationStatus === "em_negociacao" || p.negotiationStatus === "topou" || p.proposalPending || p.proposal) && (
-                              <div className="space-y-2 rounded-md border border-dashed p-2">
-                                <p className="text-xs font-medium text-muted-foreground">Ficha da proposta</p>
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div className="space-y-1">
-                                    <Label className="text-[11px] text-muted-foreground">Valor pedido (R$)</Label>
+                            {(p.negotiationStatus === "em_negociacao" || p.negotiationStatus === "topou" || p.proposalPending || p.proposal) && (() => {
+                              const pr = p.proposal || {};
+                              const save = (patch: Partial<NonNullable<typeof p.proposal>>) =>
+                                updateParticipant(p.influencerId, { proposal: { ...pr, data: pr.data || todayIso(), ...patch } });
+                              return (
+                                <div className="space-y-2 rounded-md border border-dashed p-2">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-xs font-medium text-muted-foreground">Proposta recebida</p>
                                     <Input
-                                      key={`${p.influencerId}-valor-${p.proposal?.valor ?? ""}`}
-                                      type="number" min="0" step="0.01" className="h-8 text-xs" placeholder="0,00"
-                                      defaultValue={p.proposal?.valor ?? ""}
+                                      type="date" className="h-7 w-36 text-xs"
+                                      value={pr.data || todayIso()}
+                                      onChange={(e) => save({ data: e.target.value || todayIso() })}
+                                    />
+                                  </div>
+                                  <div className="flex gap-1.5">
+                                    <Input
+                                      key={`${p.influencerId}-vt-${pr.valorTexto ?? ""}`}
+                                      className="h-8 text-xs" placeholder="Valor pedido. Ex: R$ 800 + permuta"
+                                      defaultValue={pr.valorTexto ?? ""}
                                       onBlur={(e) => {
-                                        const v = e.target.value === "" ? undefined : Math.max(0, parseFloat(e.target.value));
-                                        if (v !== p.proposal?.valor) updateParticipant(p.influencerId, { proposal: { ...p.proposal, valor: v } });
+                                        const t = e.target.value.trim();
+                                        if (t !== (pr.valorTexto ?? "")) save({ valorTexto: t || undefined, valor: parseValor(t) });
                                       }}
                                     />
-                                  </div>
-                                  <div className="space-y-1">
-                                    <Label className="text-[11px] text-muted-foreground">Data da proposta</Label>
-                                    <Input
-                                      type="date" className="h-8 text-xs"
-                                      value={p.proposal?.data || ""}
-                                      onChange={(e) => updateParticipant(p.influencerId, { proposal: { ...p.proposal, data: e.target.value || undefined } })}
-                                    />
-                                  </div>
-                                  <div className="space-y-1 col-span-2">
-                                    <Label className="text-[11px] text-muted-foreground">Formato</Label>
-                                    <Input
-                                      key={`${p.influencerId}-formato-${p.proposal?.formato ?? ""}`}
-                                      className="h-8 text-xs" placeholder="Ex: 1 reels + 3 stories"
-                                      defaultValue={p.proposal?.formato ?? ""}
-                                      onBlur={(e) => {
-                                        const v = e.target.value.trim() || undefined;
-                                        if (v !== p.proposal?.formato) updateParticipant(p.influencerId, { proposal: { ...p.proposal, formato: v } });
+                                    <Button
+                                      type="button" variant="outline" size="sm" className="h-8 shrink-0 px-2 text-xs"
+                                      onClick={() => {
+                                        const cur = (pr.valorTexto || "").trim();
+                                        if (/permuta/i.test(cur)) return;
+                                        const t = cur ? `${cur} + permuta` : "Permuta";
+                                        save({ valorTexto: t, valor: parseValor(t) });
                                       }}
-                                    />
-                                  </div>
-                                  <div className="space-y-1 col-span-2">
-                                    <Label className="text-[11px] text-muted-foreground">Quem faz o vídeo</Label>
-                                    <Select
-                                      value={p.proposal?.videomaker || "none"}
-                                      onValueChange={(v) => updateParticipant(p.influencerId, { proposal: { ...p.proposal, videomaker: v === "none" ? undefined : (v as VideoMaker) } })}
                                     >
-                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Não informado" /></SelectTrigger>
-                                      <SelectContent>
-                                        <SelectItem value="none">Não informado</SelectItem>
-                                        {(Object.keys(VIDEOMAKER_LABEL) as VideoMaker[]).map((k) => (
-                                          <SelectItem key={k} value={k}>{VIDEOMAKER_LABEL[k]}</SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
+                                      + permuta
+                                    </Button>
                                   </div>
+                                  <Input
+                                    key={`${p.influencerId}-fm-${pr.formato ?? ""}`}
+                                    className="h-8 text-xs" placeholder="Formato. Ex: 1 reels + 3 stories"
+                                    defaultValue={pr.formato ?? ""}
+                                    onBlur={(e) => {
+                                      const t = e.target.value.trim();
+                                      if (t !== (pr.formato ?? "")) save({ formato: t || undefined });
+                                    }}
+                                  />
                                 </div>
-                              </div>
-                            )}
+                              );
+                            })()}
 
                             {p.negotiationStatus === "em_negociacao" && (() => {
                               const isEditing = !!budgetEditing[p.influencerId];

@@ -66,10 +66,9 @@ export function ProposalsDialog({ open, onOpenChange, campaign }: Props) {
                   <th className="p-2">Creator</th>
                   <th className="p-2">Cidade</th>
                   <th className="p-2 text-right">Seguidores</th>
-                  <th className="p-2 text-right">Valor</th>
+                  <th className="p-2 text-right">Valor pedido</th>
                   <th className="p-2 text-right">R$/mil seg.</th>
                   <th className="p-2">Formato</th>
-                  <th className="p-2">Vídeo por</th>
                   <th className="p-2">Data</th>
                   <th className="p-2">Situação</th>
                 </tr>
@@ -84,11 +83,10 @@ export function ProposalsDialog({ open, onOpenChange, campaign }: Props) {
                     <td className="p-2">{r.cidade || "—"}</td>
                     <td className="p-2 text-right">{r.seguidores ? r.seguidores.toLocaleString("pt-BR") : "—"}</td>
                     <td className={`p-2 text-right font-medium ${r.valor !== undefined && r.valor === lowest ? "text-emerald-700" : ""}`}>
-                      {brl(r.valor)}
+                      {r.valorTexto || "—"}
                     </td>
                     <td className="p-2 text-right">{r.valorPorMil !== undefined ? brl(r.valorPorMil) : "—"}</td>
                     <td className="p-2">{r.formato || "—"}</td>
-                    <td className="p-2">{r.videomaker || "—"}</td>
                     <td className="p-2 whitespace-nowrap">{fmtDate(r.data) || "—"}</td>
                     <td className="p-2">{r.situacao}</td>
                   </tr>
