@@ -1,4 +1,4 @@
-import type { Campaign, CampaignParticipant, Influencer } from "@/types";
+import type { Campaign, CampaignParticipant, Influencer, ParticipantProposal } from "@/types";
 
 export const todayIso = () => {
   const d = new Date();
@@ -133,4 +133,14 @@ export function downloadCsv(filename: string, csv: string) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+/** Texto (HTML) do orçamento gerado a partir da ficha da proposta. Vazio se a ficha não tem conteúdo. */
+export function proposalBudgetHtml(pr?: ParticipantProposal): string {
+  if (!pr) return "";
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const valor = pr.valorTexto || (pr.valor ? brl(pr.valor) : "");
+  const parts = [valor && `Valor: ${esc(valor)}`, pr.formato && `Formato: ${esc(pr.formato)}`].filter(Boolean);
+  if (!parts.length) return "";
+  return `<p data-ficha="1"><strong>Proposta de ${fmtDate(pr.data || todayIso())}:</strong> ${parts.join(" · ")}</p>`;
 }

@@ -13,7 +13,7 @@ import { uploadDataUrlToAppMedia, uploadFileToAppMedia } from "@/lib/mediaStorag
 import { briefingBlock } from "@/lib/dmMessages";
 import { ProposalsDialog, exportCampaignProposals } from "@/components/ProposalsDialog";
 import { CampaignFunnel } from "@/components/CampaignFunnel";
-import { hasProposal, parseValor, todayIso } from "@/lib/proposals";
+import { hasProposal, parseValor, todayIso, proposalBudgetHtml } from "@/lib/proposals";
 import { instagramProfileUrl, normalizeSearch, parseLocalDate } from "@/lib/utils";
 import { RichTextEditor } from "@/components/RichTextEditor";
 
@@ -276,6 +276,18 @@ export default function CampaignDetail() {
   const [pendingRejectOption, setPendingRejectOption] = useState<string>("");
   const [participantSearch, setParticipantSearch] = useState("");
   useEffect(() => { setLockedOrder(null); }, [negotiationFilter, channelFilter, regionFilter, participantSearch]);
+  // Propostas já preenchidas na ficha, mas ainda sem orçamento: gera o orçamento uma vez.
+  useEffect(() => {
+    if (!campaign) return;
+    let changed = false;
+    const next = campaign.participants.map((p) => {
+      const html = proposalBudgetHtml(p.proposal);
+      if (!html || (p.negotiationBudget || "").replace(/<[^>]*>/g, "").trim()) return p;
+      changed = true;
+      return { ...p, negotiationBudget: html, proposalPending: true, negotiationStatus: p.negotiationStatus === "pendente" ? ("em_negociacao" as const) : p.negotiationStatus };
+    });
+    if (changed) updateCampaign({ ...campaign, participants: next });
+  }, [campaign]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [editingJustificationId, setEditingJustificationId] = useState<string | null>(null);
   const [editJustificationText, setEditJustificationText] = useState("");
@@ -3068,15 +3080,13 @@ export default function CampaignDetail() {
                               const pr = p.proposal || {};
                               const save = (patch: Partial<NonNullable<typeof p.proposal>>) => {
                                 const next = { ...pr, data: pr.data || todayIso(), ...patch };
-                                const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-                                const [yy, mm, dd] = (next.data || "").split("-");
-                                const parts = [next.valorTexto && `Valor: ${esc(next.valorTexto)}`, next.formato && `Formato: ${esc(next.formato)}`].filter(Boolean);
+                                const html = proposalBudgetHtml(next);
                                 const cur = (p.negotiationBudget || "").replace(/<[^>]*>/g, "").trim();
                                 const isAuto = (p.negotiationBudget || "").includes('data-ficha="1"');
                                 const out: Partial<CampaignParticipant> = { proposal: next };
-                                if (parts.length) {
+                                if (html) {
                                   // a ficha vira o orçamento da participante (sem sobrescrever um orçamento digitado à mão)
-                                  if (!cur || isAuto) out.negotiationBudget = `<p data-ficha="1"><strong>Proposta de ${dd}/${mm}/${yy}:</strong> ${parts.join(" · ")}</p>`;
+                                  if (!cur || isAuto) out.negotiationBudget = html;
                                   if (p.negotiationStatus === "pendente") out.negotiationStatus = "em_negociacao";
                                   out.proposalPending = true;
                                 }
