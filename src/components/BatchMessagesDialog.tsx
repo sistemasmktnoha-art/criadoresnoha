@@ -8,7 +8,7 @@ import { Copy, Instagram, MessageCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useApp } from "@/context/AppContext";
 import type { Campaign } from "@/types";
-import { SMART_TEMPLATES, buildContext, renderUserTemplate, whatsappUrl, instagramUrl } from "@/lib/dmMessages";
+import { SMART_TEMPLATES, buildContext, renderUserTemplate, whatsappUrl, instagramUrl, briefingBlock } from "@/lib/dmMessages";
 
 interface Props {
   open: boolean;
@@ -18,14 +18,18 @@ interface Props {
 }
 
 const AUTO = "auto";
+const PER_PERSON = "per-person";
+const NO_BRIEFING = "none";
 
 export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props) {
   const { influencers, coupons, campaigns, messageTemplates } = useApp();
   const [templateId, setTemplateId] = useState(AUTO);
+  const [briefingSel, setBriefingSel] = useState(PER_PERSON);
+  const briefings = useMemo(() => (campaign.materials || []).filter((m) => m.type === "briefing"), [campaign.materials]);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const userTemplates = useMemo(() => messageTemplates ?? [], [messageTemplates]);
 
-  useEffect(() => { setEdits({}); }, [templateId, open]);
+  useEffect(() => { setEdits({}); }, [templateId, briefingSel, open]);
 
   const rows = useMemo(() => {
     return ids.flatMap((id) => {
@@ -36,10 +40,12 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
       const chosen = templateId === AUTO ? (p.viaAssessoria ? "smart-assessoria-convite" : "smart-convite") : templateId;
       const smart = SMART_TEMPLATES.find((t) => t.id === chosen);
       const user = userTemplates.find((t) => t.id === chosen);
-      const text = smart ? smart.render(ctx) : user ? renderUserTemplate(user, ctx) : "";
+      const bId = briefingSel === PER_PERSON ? p.briefingMaterialId : briefingSel === NO_BRIEFING ? undefined : briefingSel;
+      const block = briefingBlock(briefings.find((m) => m.id === bId));
+      const text = (smart ? smart.render(ctx) : user ? renderUserTemplate(user, ctx) : "") + block;
       return [{ inf, p, ctx, text }];
     });
-  }, [ids, influencers, campaign, coupons, campaigns, templateId, userTemplates]);
+  }, [ids, influencers, campaign, coupons, campaigns, templateId, userTemplates, briefingSel, briefings]);
 
   const textOf = (id: string, def: string) => edits[id] ?? def;
 
@@ -66,6 +72,17 @@ export function BatchMessagesDialog({ open, onOpenChange, campaign, ids }: Props
             {userTemplates.map((t) => <SelectItem key={t.id} value={t.id}>{t.title} (meu modelo)</SelectItem>)}
           </SelectContent>
         </Select>
+
+        {briefings.length > 0 && (
+          <Select value={briefingSel} onValueChange={setBriefingSel}>
+            <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={PER_PERSON}>Briefing: o escolhido em cada participante</SelectItem>
+              <SelectItem value={NO_BRIEFING}>Briefing: nenhum</SelectItem>
+              {briefings.map((m) => <SelectItem key={m.id} value={m.id}>Briefing: {m.name} (para todos)</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
 
         <div className="flex-1 overflow-y-auto space-y-3 pr-1">
           {rows.map(({ inf, p, ctx, text }) => {

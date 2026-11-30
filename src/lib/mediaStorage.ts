@@ -88,3 +88,28 @@ export async function uploadDataUrlToAppMedia(params: {
 
   return data.publicUrl;
 }
+
+export async function uploadFileToAppMedia(params: {
+  userId: string;
+  folder: "materials";
+  file: File;
+}): Promise<{ id: string; name: string; type: string; url: string; size: number }> {
+  const { userId, folder, file } = params;
+  const rawExt = file.name.includes(".") ? file.name.split(".").pop() || "" : "";
+  const extension = sanitizeExtension(rawExt) || "bin";
+  const id = crypto.randomUUID();
+  const path = `${userId}/${folder}/${id}.${extension}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+  if (uploadError) {
+    throw new Error(`Falha no upload do arquivo: ${uploadError.message}`);
+  }
+
+  const { data } = supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  if (!data?.publicUrl) {
+    throw new Error("Não foi possível gerar o link do arquivo.");
+  }
+  return { id, name: file.name, type: file.type, url: data.publicUrl, size: file.size };
+}

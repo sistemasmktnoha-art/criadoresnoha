@@ -135,6 +135,7 @@ export interface CampaignParticipant {
   proposalPending?: boolean;
   /** Contato feito por meio da assessoria do creator. */
   viaAssessoria?: boolean;
+  briefingMaterialId?: string;
 }
 
 export interface FileAttachment {

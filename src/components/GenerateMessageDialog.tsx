@@ -11,7 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { useApp } from "@/context/AppContext";
 import type { Campaign, CampaignParticipant, Influencer } from "@/types";
 import {
-  SMART_TEMPLATES, DEAL_LABEL, buildContext, renderUserTemplate, whatsappUrl, instagramUrl,
+  SMART_TEMPLATES, DEAL_LABEL, buildContext, renderUserTemplate, whatsappUrl, instagramUrl, briefingBlock,
   type Deal, type Scenario,
 } from "@/lib/dmMessages";
 
@@ -33,6 +33,9 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
   const [deal, setDeal] = useState<Deal>(base.deal);
   const [templateId, setTemplateId] = useState("smart-convite");
   const [text, setText] = useState("");
+  const briefings = (campaign?.materials || []).filter((m) => m.type === "briefing");
+  const NONE = "none";
+  const [briefingId, setBriefingId] = useState(participant?.briefingMaterialId || NONE);
   const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const [dFollow, setDFollow] = useState(addDays(3));
   const [dPost, setDPost] = useState((participant?.scheduledDate || campaign?.deadline || "").slice(0, 10));
@@ -43,19 +46,21 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
       setScenario(base.scenario);
       setDeal(base.deal);
       setTemplateId(participant?.viaAssessoria ? "smart-assessoria-convite" : "smart-convite");
+      setBriefingId(participant?.briefingMaterialId || NONE);
     }
-  }, [open, base.scenario, base.deal, participant?.viaAssessoria]);
+  }, [open, base.scenario, base.deal, participant?.viaAssessoria, participant?.briefingMaterialId]);
 
   const ctx = useMemo(() => ({ ...base, scenario, deal }), [base, scenario, deal]);
   const userTemplates = messageTemplates ?? [];
 
   useEffect(() => {
     if (!open) return;
+    const block = briefingBlock(briefings.find((m) => m.id === briefingId));
     const smart = SMART_TEMPLATES.find((t) => t.id === templateId);
-    if (smart) { setText(smart.render(ctx)); return; }
+    if (smart) { setText(smart.render(ctx) + block); return; }
     const user = userTemplates.find((t) => t.id === templateId);
-    if (user) setText(renderUserTemplate(user, ctx));
-  }, [open, templateId, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (user) setText(renderUserTemplate(user, ctx) + block);
+  }, [open, templateId, ctx, briefingId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wa = whatsappUrl(influencer.whatsapp || influencer.contact, text);
   const missing = [
@@ -135,6 +140,19 @@ export function GenerateMessageDialog({ open, onOpenChange, influencer, campaign
             </Select>
           </div>
         </div>
+
+        {briefings.length > 0 && (
+          <div className="space-y-1">
+            <Label className="text-xs">Anexar briefing na mensagem</Label>
+            <Select value={briefingId} onValueChange={setBriefingId}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Sem briefing</SelectItem>
+                {briefings.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={11} className="text-sm" />
         {missing.length > 0 && (

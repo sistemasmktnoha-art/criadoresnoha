@@ -214,3 +214,12 @@ export function whatsappUrl(phone: string | undefined, text: string): string | n
 export function instagramUrl(inf: Influencer): string {
   return inf.instagramUrl || `https://www.instagram.com/${(inf.username || "").replace(/^@/, "")}/`;
 }
+
+/** Trecho com o briefing para colar no fim de uma mensagem: arquivos e link, ou o texto do material. */
+export function briefingBlock(m?: { name: string; content: string; link?: string; files: { name: string; url: string }[] } | null): string {
+  if (!m) return "";
+  const urls = [...(m.files || []).map((f) => f.url), ...(m.link ? [m.link] : [])];
+  if (urls.length > 0) return `\n\nSegue o briefing:\n${urls.join("\n")}`;
+  const text = (m.content || "").trim();
+  return text ? `\n\nBriefing:\n${text}` : "";
+}

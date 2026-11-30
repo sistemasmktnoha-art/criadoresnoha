@@ -3,14 +3,14 @@ import { GenerateMessageDialog } from "@/components/GenerateMessageDialog";
 import { BatchBar } from "@/components/BatchBar";
 import { BatchMessagesDialog } from "@/components/BatchMessagesDialog";
 import { QUICK_ACTIONS, buildQuickPatch, type QuickActionId } from "@/lib/quickLog";
-import { generateBriefingPdf } from "@/lib/briefingPdf";
 import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import jsPDF from "jspdf";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadDataUrlToAppMedia } from "@/lib/mediaStorage";
+import { uploadDataUrlToAppMedia, uploadFileToAppMedia } from "@/lib/mediaStorage";
+import { briefingBlock } from "@/lib/dmMessages";
 import { instagramProfileUrl, normalizeSearch, parseLocalDate } from "@/lib/utils";
 import { RichTextEditor } from "@/components/RichTextEditor";
 
@@ -146,6 +146,7 @@ import {
   MaterialStatus,
   SelectionStatus,
   CampaignMaterial,
+  FileAttachment,
   ContentMetrics,
   ContentMetricsSnapshot,
   DirectorNote,
@@ -249,6 +250,8 @@ export default function CampaignDetail() {
   const [matType, setMatType] = useState<CampaignMaterial["type"]>("briefing");
   const [matContent, setMatContent] = useState("");
   const [matLink, setMatLink] = useState("");
+  const [matFiles, setMatFiles] = useState<FileAttachment[]>([]);
+  const [matUploading, setMatUploading] = useState(false);
   const [ctUrl, setCtUrl] = useState("");
   const [ctInfluencerId, setCtInfluencerId] = useState("");
   const [negotiationFilter, setNegotiationFilter] = useState<"todos" | "topou" | "nao_topou" | "em_negociacao" | "aguardando_aprovacao" | "sem_retorno" | "material_pendente" | "concluidos">("todos");
@@ -588,7 +591,7 @@ export default function CampaignDetail() {
     if (editingMatId) {
       const updated = existing.map((m) =>
         m.id === editingMatId
-          ? { ...m, name: matName, type: matType, content: matContent, link: matLink || undefined }
+          ? { ...m, name: matName, type: matType, content: matContent, link: matLink || undefined, files: matFiles }
           : m
       );
       update({ materials: updated });
@@ -599,7 +602,7 @@ export default function CampaignDetail() {
         type: matType,
         content: matContent,
         link: matLink || undefined,
-        files: [],
+        files: matFiles,
         createdAt: new Date().toISOString().split("T")[0],
       };
       update({ materials: [...existing, mat] });
@@ -608,8 +611,26 @@ export default function CampaignDetail() {
     setMatType("briefing");
     setMatContent("");
     setMatLink("");
+    setMatFiles([]);
     setEditingMatId(null);
     setMaterialDialogOpen(false);
+  }
+
+  async function handleMaterialFiles(list: FileList | null) {
+    if (!list || list.length === 0 || !user) return;
+    setMatUploading(true);
+    try {
+      const sent: FileAttachment[] = [];
+      for (const f of Array.from(list)) {
+        if (f.size > 25 * 1024 * 1024) { toast({ variant: "destructive", description: `${f.name} passa de 25 MB.` }); continue; }
+        sent.push(await uploadFileToAppMedia({ userId: user.id, folder: "materials", file: f }));
+      }
+      if (sent.length) setMatFiles((prev) => [...prev, ...sent]);
+    } catch (e) {
+      toast({ variant: "destructive", description: e instanceof Error ? e.message : "Não foi possível anexar o arquivo." });
+    } finally {
+      setMatUploading(false);
+    }
   }
 
   function startEditMaterial(mat: CampaignMaterial) {
@@ -618,6 +639,7 @@ export default function CampaignDetail() {
     setMatType(mat.type);
     setMatContent(mat.content);
     setMatLink(mat.link || "");
+    setMatFiles(mat.files || []);
     setMaterialDialogOpen(true);
   }
 
@@ -3163,14 +3185,40 @@ export default function CampaignDetail() {
                                   </Button>
                                 ))}
                               </div>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                className="h-7 text-xs gap-1"
-                                onClick={() => generateBriefingPdf(campaign, p, inf, coupons)}
-                              >
-                                <FileText className="h-3 w-3" /> Gerar briefing em PDF
-                              </Button>
+                              {materials.some((m) => m.type === "briefing") && (() => {
+                                const opts = materials.filter((m) => m.type === "briefing");
+                                const chosen = opts.find((m) => m.id === p.briefingMaterialId);
+                                const firstUrl = chosen ? (chosen.files?.[0]?.url || chosen.link) : undefined;
+                                return (
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <Select
+                                      value={p.briefingMaterialId || "none"}
+                                      onValueChange={(v) => updateParticipant(p.influencerId, { briefingMaterialId: v === "none" ? undefined : v })}
+                                    >
+                                      <SelectTrigger className="h-7 w-56 text-xs"><SelectValue placeholder="Briefing desta pessoa" /></SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="none">Nenhum briefing escolhido</SelectItem>
+                                        {opts.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                                      </SelectContent>
+                                    </Select>
+                                    {firstUrl && (
+                                      <Button size="sm" variant="secondary" className="h-7 text-xs gap-1" asChild>
+                                        <a href={firstUrl} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-3 w-3" /> Abrir</a>
+                                      </Button>
+                                    )}
+                                    {chosen && (
+                                      <Button
+                                        size="sm"
+                                        variant="secondary"
+                                        className="h-7 text-xs gap-1"
+                                        onClick={() => { navigator.clipboard.writeText(briefingBlock(chosen).trim()); toast({ description: "Briefing copiado." }); }}
+                                      >
+                                        <Copy className="h-3 w-3" /> Copiar link
+                                      </Button>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
 
                             <div className="space-y-2 pt-2">
@@ -3539,6 +3587,7 @@ export default function CampaignDetail() {
                   setMatType("briefing");
                   setMatContent("");
                   setMatLink("");
+                  setMatFiles([]);
                 }
               }}
             >
@@ -3575,7 +3624,20 @@ export default function CampaignDetail() {
                     <Label className="text-xs text-muted-foreground">Link (opcional)</Label>
                     <Input value={matLink} onChange={(e) => setMatLink(e.target.value)} placeholder="https://..." />
                   </div>
-                  <Button onClick={addMaterial} className="w-full">{editingMatId ? "Salvar alterações" : "Adicionar"}</Button>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Arquivos (PDF, imagem...)</Label>
+                    <Input type="file" multiple disabled={matUploading} onChange={(e) => { handleMaterialFiles(e.target.files); e.target.value = ""; }} />
+                    {matUploading && <p className="text-xs text-muted-foreground">Enviando arquivo...</p>}
+                    {matFiles.map((f) => (
+                      <div key={f.id} className="flex items-center justify-between rounded border px-2 py-1 text-xs">
+                        <a href={f.url} target="_blank" rel="noopener noreferrer" className="truncate text-primary hover:underline">{f.name}</a>
+                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive" onClick={() => setMatFiles((prev) => prev.filter((x) => x.id !== f.id))}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button onClick={addMaterial} disabled={matUploading} className="w-full">{editingMatId ? "Salvar alterações" : "Adicionar"}</Button>
                 </div>
               </DialogContent>
             </Dialog>
@@ -3603,6 +3665,11 @@ export default function CampaignDetail() {
                             <ExternalLink className="h-3 w-3" /> {mat.link}
                           </a>
                         )}
+                        {(mat.files || []).map((f) => (
+                          <a key={f.id} href={f.url} target="_blank" rel="noopener noreferrer" className="mt-1 flex items-center gap-1 text-xs text-primary hover:underline">
+                            <FileText className="h-3 w-3" /> {f.name}
+                          </a>
+                        ))}
                         <p className="mt-2 text-[10px] text-muted-foreground">{mat.createdAt}</p>
                       </div>
                       <div className="flex gap-1">
@@ -3620,7 +3687,7 @@ export default function CampaignDetail() {
                           variant="ghost"
                           className="h-7 w-7"
                           onClick={() => {
-                            navigator.clipboard.writeText(mat.content);
+                            navigator.clipboard.writeText(briefingBlock(mat).trim() || mat.content);
                             toast({ description: "Copiado!" });
                           }}
                         >
