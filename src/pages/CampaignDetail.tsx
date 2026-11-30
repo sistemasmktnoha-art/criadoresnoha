@@ -260,6 +260,7 @@ export default function CampaignDetail() {
   const [ctInfluencerId, setCtInfluencerId] = useState("");
   const [negotiationFilter, setNegotiationFilter] = useState<"todos" | "topou" | "nao_topou" | "em_negociacao" | "aguardando_retorno" | "aguardando_aprovacao" | "sem_retorno" | "material_pendente" | "concluidos">("todos");
   const [regionFilter, setRegionFilter] = useState<string>("todos");
+  const [channelFilter, setChannelFilter] = useState<"todos" | "instagram" | "whatsapp" | "sem_canal">("todos");
   const [addInfluencerSearch, setAddInfluencerSearch] = useState("");
   const [addInfluencerRegionFilter, setAddInfluencerRegionFilter] = useState("todos");
   const [selectedInfluencerIds, setSelectedInfluencerIds] = useState<string[]>([]);
@@ -2352,6 +2353,20 @@ export default function CampaignDetail() {
                   </Button>
                 );
               })}
+              {negotiationFilter === "aguardando_retorno" && (
+                <div className="flex items-center gap-1 rounded-md border px-1 py-0.5">
+                  {(["todos", "instagram", "whatsapp", "sem_canal"] as const).map((c) => {
+                    const base = participants.filter((pp) => (pp.selectionStatus || "pendente") !== "nao_aprovado" && pp.contactStatus === "aguardando_retorno");
+                    const n = c === "todos" ? base.length : c === "sem_canal" ? base.filter((pp) => !pp.waitingChannel).length : base.filter((pp) => pp.waitingChannel === c).length;
+                    const lbl = { todos: "Todos", instagram: "Instagram", whatsapp: "WhatsApp", sem_canal: "Sem canal" }[c];
+                    return (
+                      <Button key={c} variant={channelFilter === c ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-[11px]" onClick={() => setChannelFilter(c)}>
+                        {lbl} ({n})
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
               <Select value={regionFilter} onValueChange={setRegionFilter}>
                 <SelectTrigger className="h-7 w-auto min-w-[120px] text-xs gap-1">
                   <MapPin className="h-3 w-3" />
@@ -2484,7 +2499,12 @@ export default function CampaignDetail() {
                   const pendingMaterial = p.materialStatus === "aguardando_aprovacao";
                   return pendingSelection || pendingBudget || pendingMaterial;
                 }
-                if (negotiationFilter === "aguardando_retorno") return p.contactStatus === "aguardando_retorno";
+                if (negotiationFilter === "aguardando_retorno") {
+                  if (p.contactStatus !== "aguardando_retorno") return false;
+                  if (channelFilter === "todos") return true;
+                  if (channelFilter === "sem_canal") return !p.waitingChannel;
+                  return p.waitingChannel === channelFilter;
+                }
                 if (negotiationFilter === "sem_retorno") return p.contactStatus === "nao_retornou";
                 if (negotiationFilter === "material_pendente") return p.negotiationStatus === "topou" && p.materialStatus === "pendente";
                 if (negotiationFilter === "concluidos") return p.materialStatus === "publicado";
@@ -2628,7 +2648,7 @@ export default function CampaignDetail() {
                           {p.contactStatus === "aguardando_retorno" && (
                             <Badge variant="outline" className="text-[10px] bg-orange-500 text-white border-orange-600 flex items-center gap-1 font-bold">
                               <Phone className="h-3 w-3" />
-                              Aguardando retorno
+                              Aguardando{p.waitingChannel === "instagram" ? " · Instagram" : p.waitingChannel === "whatsapp" ? " · WhatsApp" : " retorno"}
                             </Badge>
                           )}
                           {p.deliveryType === "visita_loja" && p.negotiationStatus === "topou" && !p.managerNotified && !p.storeVisitDone && (
@@ -2778,6 +2798,19 @@ export default function CampaignDetail() {
                                 <SelectItem value="rp">RP (Relações Públicas)</SelectItem>
                               </SelectContent>
                             </Select>
+                            {p.contactStatus === "aguardando_retorno" && (
+                              <Select
+                                value={p.waitingChannel || "none"}
+                                onValueChange={(v) => updateParticipant(p.influencerId, { waitingChannel: v === "none" ? undefined : (v as "instagram" | "whatsapp") })}
+                              >
+                                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Aguardando em..." /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">Canal não informado</SelectItem>
+                                  <SelectItem value="instagram">Aguardando no Instagram</SelectItem>
+                                  <SelectItem value="whatsapp">Aguardando no WhatsApp</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            )}
                           </div>
 
                           {/* Entrega */}

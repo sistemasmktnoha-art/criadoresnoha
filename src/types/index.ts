@@ -139,6 +139,8 @@ export interface CampaignParticipant {
   /** Contato feito por meio da assessoria do creator. */
   viaAssessoria?: boolean;
   briefingMaterialId?: string;
+  /** Onde estou aguardando a resposta (quando contactStatus = aguardando_retorno). */
+  waitingChannel?: "instagram" | "whatsapp";
   /** Ficha da proposta recebida (valor, formato, quem faz o vídeo, data). */
   proposal?: ParticipantProposal;
 }
