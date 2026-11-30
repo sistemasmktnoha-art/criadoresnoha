@@ -3066,8 +3066,22 @@ export default function CampaignDetail() {
 
                             {(p.negotiationStatus === "em_negociacao" || p.negotiationStatus === "topou" || p.proposalPending || p.proposal) && (() => {
                               const pr = p.proposal || {};
-                              const save = (patch: Partial<NonNullable<typeof p.proposal>>) =>
-                                updateParticipant(p.influencerId, { proposal: { ...pr, data: pr.data || todayIso(), ...patch } });
+                              const save = (patch: Partial<NonNullable<typeof p.proposal>>) => {
+                                const next = { ...pr, data: pr.data || todayIso(), ...patch };
+                                const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                                const [yy, mm, dd] = (next.data || "").split("-");
+                                const parts = [next.valorTexto && `Valor: ${esc(next.valorTexto)}`, next.formato && `Formato: ${esc(next.formato)}`].filter(Boolean);
+                                const cur = (p.negotiationBudget || "").replace(/<[^>]*>/g, "").trim();
+                                const isAuto = (p.negotiationBudget || "").includes('data-ficha="1"');
+                                const out: Partial<CampaignParticipant> = { proposal: next };
+                                if (parts.length) {
+                                  // a ficha vira o orçamento da participante (sem sobrescrever um orçamento digitado à mão)
+                                  if (!cur || isAuto) out.negotiationBudget = `<p data-ficha="1"><strong>Proposta de ${dd}/${mm}/${yy}:</strong> ${parts.join(" · ")}</p>`;
+                                  if (p.negotiationStatus === "pendente") out.negotiationStatus = "em_negociacao";
+                                  out.proposalPending = true;
+                                }
+                                updateParticipant(p.influencerId, out);
+                              };
                               return (
                                 <div className="space-y-2 rounded-md border border-dashed p-2">
                                   <div className="flex items-center justify-between">
